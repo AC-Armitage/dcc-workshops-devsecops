@@ -1,0 +1,21 @@
+deploy_dev:
+  stage: deploy-dev
+  image:
+    name: line/kubectl-kustomize:latest
+    entrypoint: [""]
+  resource_group: g6-dev
+  environment:
+    name: dev
+  rules:
+    - if: $CI_COMMIT_BRANCH == "test"
+  script:
+    - cd k8s/overlays/dev
+    - sed -i "s|3abff4a7-6649-4bae-a105-9bd1fb52a2cd|$DEV_KC_ADMIN_CLIENT_SECRET|" ../../base/files/realm-export.json
+    - sed -i "s|4bfb5df6-4647-46dd-bad1-c8b8ffd7caf4|$DEV_KC_PUBLIC_CLIENT_SECRET|" ../../base/files/realm-export.json
+    - >
+      printf 'DATABASE_PASSWORD=%s\nJWT_SECRET_KEY=%s\nKEYCLOAK_ADMIN_CLIENT_SECRET=%s\nKEYCLOAK_PUBLIC_CLIENT_SECRET=%s\nKC_DB_PASSWORD=%s\nKC_BOOTSTRAP_ADMIN_PASSWORD=%s\nGOOGLE_MAPS_API=%s\n'
+      "$DEV_DB_PASSWORD" "$DEV_JWT_SECRET_KEY" "$DEV_KC_ADMIN_CLIENT_SECRET" "$DEV_KC_PUBLIC_CLIENT_SECRET" "$DEV_KC_DB_PASSWORD" "$DEV_KC_ADMIN_PASSWORD" "$DEV_GOOGLE_MAPS_API" > secrets.env
+    - kustomize edit set image brokencrystals=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+    - kubectl apply -k .
+    - kubectl -n g6-dev rollout status deploy/app --timeout=300s
+    - kubectl -n g6-dev rollout status deploy/keycloak --timeout=300s

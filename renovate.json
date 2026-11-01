@@ -1,0 +1,12 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": ["dockerfile", "kustomize", "gitlabci", "npm"],
+  "baseBranchPatterns": ["test"],
+  "prConcurrentLimit": 3,
+  "prHourlyLimit": 2,
+  "dependencyDashboard": true,
+  "labels": ["renovate"],
+  "packageRules": [
+    { "matchUpdateTypes": ["major"], "enabled": false }
+  ]
+}

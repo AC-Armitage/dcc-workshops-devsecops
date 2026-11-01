@@ -1,0 +1,42 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: g6-prod
+
+resources:
+  - ../../base
+
+images:
+  - name: brokencrystals
+    newName: registry.gitlab.com/fpl-m-devsecops/workshops-devsecops
+    newTag: stable   # the pipeline will pin this to the build's commit tag
+
+configMapGenerator:
+  - name: app-config
+    behavior: merge
+    literals:
+      - URL=http://g6.lab
+
+secretGenerator:
+  - name: bc-secrets
+    envs:
+      - secrets.env   # gitignored, copy from secrets.env.example
+
+patches:
+  - target:
+      kind: Ingress
+      name: brokencrystals
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: g6.lab
+      - op: replace
+        path: /spec/rules/1/host
+        value: g6-kc.lab
+  - target:
+      kind: Deployment
+      name: app
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: 1Gi

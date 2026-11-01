@@ -1,0 +1,59 @@
+# compiled output
+/dist
+/client/build
+/node_modules
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# Cache
+.eslintcache
+
+# OS
+.DS_Store
+
+# Tests
+/coverage
+/.nyc_output
+
+# IDEs and editors
+/.idea
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode/*
+
+# DB volumes
+.data
+
+# k8s prod secrets
+k8s/overlays/prod/secrets.env
+
+# scanner output
+.scannerwork
+.sonar
+semgrep.json
+semgrep.sarif
+
+# Group 6 local configuration
+.env
+.env.*
+!.env.example
+!**/.env.example
+**/secrets.env
+**/node_modules/
+reports/
+.trivycache/
+trivy.json
+zap.html
+zap.json

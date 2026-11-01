@@ -1,0 +1,7 @@
+stages: [test, sast, sca, build, image-scan, deploy-dev, dast, deploy-prod]
+
+default:
+  tags: [g6]
+
+include:
+  - local: 'ci/*.yml'

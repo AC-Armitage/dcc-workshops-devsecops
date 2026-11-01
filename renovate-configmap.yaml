@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: renovate-config
+  namespace: renovate
+data:
+  config.json: |-
+    {
+      "dryRun": null,
+      "onboarding": false,
+      "requireConfig": "optional",
+      "enabledManagers": ["dockerfile", "kustomize", "gitlabci", "npm"],
+      "baseBranchPatterns": ["test"],
+      "prConcurrentLimit": 3,
+      "prHourlyLimit": 2,
+      "labels": ["renovate"],
+      "packageRules": [
+        { "matchUpdateTypes": ["major"], "enabled": false },
+        { "matchManagers": ["npm"], "enabled": false },
+        { "matchManagers": ["npm"], "matchPackageNames": ["axios", "nodemailer"], "enabled": true }
+      ]
+    }
