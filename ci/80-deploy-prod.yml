@@ -15,7 +15,7 @@ deploy_prod:
     - sed -i "s|4bfb5df6-4647-46dd-bad1-c8b8ffd7caf4|$PROD_KC_PUBLIC_CLIENT_SECRET|" ../../base/files/realm-export.json
     - >
       printf 'DATABASE_PASSWORD=%s\nJWT_SECRET_KEY=%s\nKEYCLOAK_ADMIN_CLIENT_SECRET=%s\nKEYCLOAK_PUBLIC_CLIENT_SECRET=%s\nKC_DB_PASSWORD=%s\nKC_BOOTSTRAP_ADMIN_PASSWORD=%s\nGOOGLE_MAPS_API=%s\n'
-      "$PROD_DB_PASSWORD" "$PROD_JWT_SECRET_KEY" "$PROD_KC_ADMIN_CLIENT_SECRET" "$PROD_KC_PUBLIC_CLIENT_SECRET" "$PROD_KC_DB_PASSWORD" "$PROD_KC_ADMIN_PASSWORD" "$PROD_GOOGLE_MAPS_API" > secrets.env
+      "$PROD_DB_PASSWORD" "$PROD_JWT_SECRET" "$PROD_KC_ADMIN_CLIENT_SECRET" "$PROD_KC_PUBLIC_CLIENT_SECRET" "$PROD_KC_DB_PASSWORD" "$PROD_KC_ADMIN_PASSWORD" "$PROD_GOOGLE_MAPS_API" > secrets.env
     - kustomize edit set image brokencrystals=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
     - kubectl apply -k .
     - kubectl -n g6-prod rollout status deploy/app --timeout=300s
