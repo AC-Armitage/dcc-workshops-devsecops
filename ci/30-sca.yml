@@ -1,0 +1,37 @@
+# Owner: Soufiane (Workshop 3, SCA)
+dependency_check:
+  stage: sca
+  image:
+    name: owasp/dependency-check:latest
+    entrypoint: [""]
+  cache:
+    key: dependency-check-data
+    paths:
+      - .dc-data/
+  script:
+    - mkdir -p reports .dc-data
+    - /usr/share/dependency-check/bin/dependency-check.sh --project G6-DevSecOps --scan package-lock.json --scan client/package-lock.json --data .dc-data --format HTML --format JSON --out reports --nvdApiKey "$NVD_API_KEY"
+  artifacts:
+    when: always
+    paths:
+      - reports/
+    expire_in: 1 week
+  allow_failure: true
+
+# Renovate is the GitLab equivalent of Dependabot. Dry run only, started by hand on test.
+renovate_dry_run:
+  stage: sca
+  image: renovate/renovate:44.133.0
+  variables:
+    RENOVATE_PLATFORM: gitlab
+    RENOVATE_ENDPOINT: $CI_API_V4_URL
+    RENOVATE_REPOSITORIES: $CI_PROJECT_PATH
+    RENOVATE_DRY_RUN: full
+    LOG_LEVEL: info
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == "test"
+      when: manual
+  script:
+    - renovate
+  allow_failure: true
