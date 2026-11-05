@@ -5,7 +5,7 @@ build_image:
     STORAGE_DRIVER: vfs
     BUILDAH_ISOLATION: chroot
   rules:
-    - if: $CI_COMMIT_BRANCH == "test"
+    - if: $CI_COMMIT_BRANCH == "test" || $CI_COMMIT_BRANCH == "main"
   script:
     - echo "$CI_REGISTRY_PASSWORD" | buildah login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     - buildah build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
