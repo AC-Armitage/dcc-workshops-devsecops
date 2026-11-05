@@ -5,3 +5,13 @@ default:
 
 include:
   - local: 'ci/*.yml'
+# Owner: Ahmed (unit tests)
+unit_tests:
+  stage: test
+  image: node:18-alpine
+  variables:
+    HUSKY: "0"
+  script:
+    - npm ci --no-audit
+    - npm test
+  allow_failure: true
