@@ -1,0 +1,42 @@
+# Owner: Soufiane (Workshop 2, SAST)
+sonarqube:
+  stage: sast
+  image:
+    name: sonarsource/sonar-scanner-cli:latest
+    entrypoint: [""]
+  variables:
+    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
+    GIT_DEPTH: "0"
+  cache:
+    key: sonar-cache
+    paths:
+      - .sonar/cache
+  script:
+    - sonar-scanner -Dsonar.projectKey=G6-DevSecOps -Dsonar.sources=. -Dsonar.exclusions=**/node_modules/**,**/dist/**,**/*.min.js -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.token=$SONAR_TOKEN
+  allow_failure: true
+
+semgrep:
+  stage: sast
+  image: semgrep/semgrep:latest
+  script:
+    - semgrep scan --metrics=off --config p/owasp-top-ten --config p/javascript --json --output semgrep.json .
+  artifacts:
+    when: always
+    paths:
+      - semgrep.json
+    expire_in: 1 week
+  allow_failure: true
+
+gitleaks:
+  stage: sast
+  image:
+    name: zricethezav/gitleaks:latest
+    entrypoint: [""]
+  script:
+    - gitleaks detect --no-git --source . --report-format json --report-path gitleaks.json --exit-code 0
+  artifacts:
+    when: always
+    paths:
+      - gitleaks.json
+    expire_in: 1 week
+  allow_failure: true
