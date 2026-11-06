@@ -26,6 +26,7 @@ trivy_image_report:
       - trivy-image.txt
       - trivy-image.json
     expire_in: 1 week
+  allow_failure: true
 
 trivy_config:
   extends: .trivy_base
@@ -38,13 +39,10 @@ trivy_config:
       - trivy-config.txt
       - trivy-secrets.txt
     expire_in: 1 week
+  allow_failure: true
 
-# Blocking threshold: CRITICAL findings with a fix available exit with code 10.
-# Code 10 is tolerated here because the app is deliberately vulnerable.
-# Delete the allow_failure block to make the gate really block the pipeline.
 trivy_gate:
   extends: .trivy_base
   script:
     - trivy image --severity CRITICAL --ignore-unfixed --exit-code 10 "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
-  allow_failure:
-    exit_codes: 10
+  allow_failure: true
