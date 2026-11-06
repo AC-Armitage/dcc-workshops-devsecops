@@ -57,3 +57,10 @@ reports/
 trivy.json
 zap.html
 zap.json
+
+# runner and cluster credentials (never commit)
+*-runner-values.yaml
+*-runner-values.yaml.bak
+*.kubeconfig
+kubeconfig*
+g6-cluster.yaml

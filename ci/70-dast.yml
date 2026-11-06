@@ -1,0 +1,46 @@
+# Owner: Abderrahim (Workshop 4, DAST)
+zap_baseline:
+  stage: dast
+  image:
+    name: ghcr.io/zaproxy/zaproxy:stable
+    entrypoint: [""]
+  rules:
+    - if: $CI_COMMIT_BRANCH == "test"
+  variables:
+    TARGET: "http://app.g6-dev.svc.cluster.local:3000"
+  script:
+    - mkdir -p /zap/wrk
+    - zap-baseline.py -t "$TARGET" -r zap.html -J zap.json -I
+  after_script:
+    - cp /zap/wrk/zap.html /zap/wrk/zap.json "$CI_PROJECT_DIR"/ || true
+  artifacts:
+    when: always
+    paths:
+      - zap.html
+      - zap.json
+    expire_in: 1 week
+  allow_failure:
+    exit_codes: [1, 2]
+
+zap_full:
+  stage: dast
+  image:
+    name: ghcr.io/zaproxy/zaproxy:stable
+    entrypoint: [""]
+  rules:
+    - if: $CI_COMMIT_BRANCH == "test"
+      when: manual
+  variables:
+    TARGET: "http://app.g6-dev.svc.cluster.local:3000"
+  script:
+    - mkdir -p /zap/wrk
+    - zap-full-scan.py -t "$TARGET" -r zap-full.html -J zap-full.json -I
+  after_script:
+    - cp /zap/wrk/zap-full.html /zap/wrk/zap-full.json "$CI_PROJECT_DIR"/ || true
+  artifacts:
+    when: always
+    paths:
+      - zap-full.html
+      - zap-full.json
+    expire_in: 1 week
+  allow_failure: true
