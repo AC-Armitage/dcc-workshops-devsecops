@@ -1,0 +1,42 @@
+# Owner: Soufiane (Workshop 3, SCA)
+dependency_check:
+  stage: sca
+  tags: [g6-rain]
+  timeout: 4h
+  image:
+    name: owasp/dependency-check:latest
+    entrypoint: [""]
+  resource_group: dc-data
+  script:
+    - mkdir -p reports
+    - |
+      KEY_ARG=""
+      [ -n "$NVD_API_KEY" ] && KEY_ARG="--nvdApiKey $NVD_API_KEY"
+      /usr/share/dependency-check/bin/dependency-check.sh \
+        --scan . --exclude "**/node_modules/**" \
+        --project G6-DevSecOps \
+        --format HTML --format JSON \
+        --out reports --data /dc-data \
+        --nvdApiDelay 10000 \
+        $KEY_ARG
+  artifacts:
+    when: always
+    paths:
+      - reports/
+    expire_in: 1 week
+  allow_failure: true
+
+renovate_dry_run:
+  stage: sca
+  image: renovate/renovate:44.133.0
+  variables:
+    RENOVATE_PLATFORM: gitlab
+    RENOVATE_ENDPOINT: $CI_API_V4_URL
+    RENOVATE_REPOSITORIES: $CI_PROJECT_PATH
+    RENOVATE_DRY_RUN: full
+    LOG_LEVEL: info
+  rules:
+    - if: $CI_COMMIT_BRANCH == "test" || $CI_COMMIT_BRANCH == "main"
+  script:
+    - renovate
+  allow_failure: true
