@@ -1,16 +1,24 @@
 # Owner: Soufiane (Workshop 3, SCA)
 dependency_check:
   stage: sca
+  tags: [g6-rain]
+  timeout: 4h
   image:
     name: owasp/dependency-check:latest
     entrypoint: [""]
-  cache:
-    key: dependency-check-data
-    paths:
-      - .dc-data/
+  resource_group: dc-data
   script:
-    - mkdir -p reports .dc-data
-    - /usr/share/dependency-check/bin/dependency-check.sh --project G6-DevSecOps --scan package-lock.json --scan client/package-lock.json --data .dc-data --format HTML --format JSON --out reports --nvdApiKey "$NVD_API_KEY"
+    - mkdir -p reports
+    - |
+      KEY_ARG=""
+      [ -n "$NVD_API_KEY" ] && KEY_ARG="--nvdApiKey $NVD_API_KEY"
+      /usr/share/dependency-check/bin/dependency-check.sh \
+        --scan . --exclude "**/node_modules/**" \
+        --project G6-DevSecOps \
+        --format HTML --format JSON \
+        --out reports --data /dc-data \
+        --nvdApiDelay 10000 \
+        $KEY_ARG
   artifacts:
     when: always
     paths:
@@ -18,7 +26,6 @@ dependency_check:
     expire_in: 1 week
   allow_failure: true
 
-# Renovate is the GitLab equivalent of Dependabot. Dry run only, started by hand on test.
 renovate_dry_run:
   stage: sca
   image: renovate/renovate:44.133.0
@@ -29,9 +36,7 @@ renovate_dry_run:
     RENOVATE_DRY_RUN: full
     LOG_LEVEL: info
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-    - if: $CI_COMMIT_BRANCH == "test"
-      when: manual
+    - if: $CI_COMMIT_BRANCH == "test" || $CI_COMMIT_BRANCH == "main"
   script:
     - renovate
   allow_failure: true
