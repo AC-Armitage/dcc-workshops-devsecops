@@ -1,6 +1,6 @@
 # Owner: Abderrahim (Workshop 4, DAST)
 zap_baseline:
-  stage: dast
+  stage: zap
   image:
     name: ghcr.io/zaproxy/zaproxy:stable
     entrypoint: [""]
@@ -23,7 +23,7 @@ zap_baseline:
     exit_codes: [1, 2]
 
 zap_full:
-  stage: dast
+  stage: zap
   image:
     name: ghcr.io/zaproxy/zaproxy:stable
     entrypoint: [""]
