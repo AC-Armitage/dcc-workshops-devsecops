@@ -10,7 +10,7 @@
 
 ## 1. Project and assignment scope
 
-This project applies source code analysis, dependency analysis, dynamic application testing and container security scanning to Broken Crystals, an intentionally vulnerable application. Its backend uses TypeScript, NestJS and Fastify; its frontend uses React and Vite. PostgreSQL stores application data, and Keycloak provides identity services. REST, GraphQL, gRPC and MCP endpoints provide several analysis surfaces.
+This project applies source code analysis, dependency analysis, dynamic application testing, container security scanning and Wazuh monitoring to Broken Crystals, an intentionally vulnerable application. Its backend uses TypeScript, NestJS and Fastify; its frontend uses React and Vite. PostgreSQL stores application data, and Keycloak provides identity services. REST, GraphQL, gRPC and MCP endpoints provide several analysis surfaces.
 
 The assignments require CI/CD integration, interpretation of findings, remediation and a short report supported by screenshots. This report documents the current GitLab project. Results from the previous repository are not reused.
 
@@ -26,7 +26,7 @@ The assignments require CI/CD integration, interpretation of findings, remediati
 | OWASP Dependency-Check | OWASP Dependency-Check | Dependency vulnerability reports in HTML and JSON |
 | OWASP ZAP | ZAP baseline and manual full scan | Passive testing after development deployment; optional active scan |
 | Trivy | Trivy image, configuration, secret and gate jobs on `test` | Container and infrastructure security analysis |
-| Wazuh or another SIEM | Not implemented | Monitoring and threat detection remain outstanding |
+| Wazuh or another SIEM | Wazuh 4.14.10 in Docker Compose | Three node agents, host-event monitoring and MITRE ATT&CK analysis |
 
 Workshop work is grouped in one GitLab repository, using `workshop2-G6`, `workshop3-G6`, `workshop4-G6` and `workshop5-G6` branches rather than separate GitHub repositories.
 
@@ -36,9 +36,7 @@ Current execution evidence comes from [pipeline #31](https://gitlab.com/fpl-m-de
 
 The dependency comparison uses [pipeline #29](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/pipelines/3034880765), commit `35a8aed4`, as the pre-update baseline from this same repository. Its report was inspected before expiry; it is now unavailable at the original artifact URL. No results from the old repository are reused.
 
-The local checkout is at `6b7bfbf`, corresponding to `main` after the Workshop 4 merge. GitLab's `test` branch contains additional Trivy jobs and renames the DAST stage to `zap`. Those additions are documented through remote source links and have not been pulled into this checkout. [Merge request !13](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/merge_requests/13), promoting `test` to `main`, is still open at the time of review.
-
-Evidence consists of GitLab job metadata, downloaded JSON reports, the screenshots embedded below and the supplied active ZAP failure log. Job trace API requests returned HTTP 401; the subsequently supplied Trivy gate log confirms exit code 10 after detecting fixable CRITICAL vulnerabilities. Pipeline and production deployment screenshots will be added after publication.
+The results describe the recorded pipeline commits and the monitoring tests performed on 25 November 2026. Pipeline links identify their exact execution context; screenshots preserve the report summaries. Security findings are retained deliberately for the workshop, with scanner findings distinguished from confirmed exploitation.
 
 ## 2. Infrastructure and deployment architecture
 
@@ -47,10 +45,10 @@ The infrastructure from the earlier project is retained, as confirmed by the pro
 | Machine or service  | Role                                                                   | Network / hosting                                   |
 | ------------------- | ---------------------------------------------------------------------- | --------------------------------------------------- |
 | GitLab.com          | Repository, merge requests, CI/CD and container registry               | Hosted service                                      |
-| `rain`              | GitLab Runner, SonarQube with PostgreSQL 16, and the two local k3s VMs | Home server; LAN `192.168.1.200`                    |
+| `rain`              | GitLab Runner, SonarQube, Wazuh and the two local k3s VMs | Home server; LAN `192.168.1.200`, VPN `10.100.0.10`                    |
 | `bastion`           | VPN entry point                                                        | Oracle Cloud; VPN `10.100.0.1`                      |
-| `k3server`          | k3s control plane, amd64                                               | VM on `rain`; `192.168.122.140`, VPN `10.100.0.100` |
-| `k3agent`           | k3s worker, amd64                                                      | VM on `rain`; `192.168.122.214`, VPN `10.100.0.101` |
+| `k3server`          | k3s control plane, amd64                                               | VM on `rain`; VPN `10.100.0.100` |
+| `k3agent`           | k3s worker, amd64                                                      | VM on `rain`; VPN `10.100.0.101` |
 | `k3s-agent-region2` | k3s worker, arm64                                                      | Oracle Cloud; `10.1.0.92`, VPN `10.100.0.103`       |
 
 ```mermaid
@@ -130,6 +128,18 @@ flowchart LR
 
 Production deployment runs in a separate default-branch pipeline. The dashed path represents promotion through review, not an automatic production deployment from the development pipeline.
 
+### Test pipeline
+
+Pipeline **#3114908765** for commit `123149ea` shows the development workflow through image scanning, deployment and ZAP, the individual scan results and completed active-scan evidence are discussed in their workshop sections.
+
+![Test pipeline with source, dependency, image and dynamic scans](images/test-pipeline.png)
+
+### Main pipeline and production deployment
+
+The `main` pipeline for commit `ad8be914` shows all **eight jobs passed**, including unit tests, the three SAST jobs, Dependency-Check, Renovate dry run, image build and production deployment. Trivy and ZAP results are documented from the `test` pipeline separately.
+
+![Main pipeline with eight successful jobs including production deployment](images/main-pipeline.png)
+
 | Stage | Jobs and behaviour | Source |
 | --- | --- | --- |
 | `test` | `unit_tests`: `npm ci`, then Jest; failure allowed | [10-test.yml](ci/10-test.yml) |
@@ -154,7 +164,7 @@ The multi-stage [Dockerfile](Dockerfile) builds backend and frontend with Node 1
 | Workshop 3: SCA | [!7](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/merge_requests/7) | Merged into `test` |
 | Workshop 4: DAST | [!8](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/merge_requests/8), [!10](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/merge_requests/10) | Merged into `main` and `test`, respectively |
 | Workshop 5: Trivy | [!12](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/merge_requests/12) | Merged into `test` |
-| Promote development work | [!13](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/merge_requests/13) | Open; production promotion is not established |
+| Automated Axios update | [!14](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/merge_requests/14) | Merged into `test`; follow-up pipeline #31 passed |
 
 The November 6 pipeline followed failed `test` pipelines [#27](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/pipelines/3034806174) and [#28](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/pipelines/3034828292). Commit [`35a8aed4`](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/commit/35a8aed4433910e9fd5814aa68ced9817fd924f8) permits Trivy failures. That green pipeline demonstrated continued execution rather than resolution of those failures. The November 25 pipeline subsequently generated the image report successfully; its gate remains advisory.
 
@@ -176,7 +186,7 @@ The issue-list screenshot shows Blocker findings for external XML entities in `s
 
 ![SonarQube security issues: XXE and hardcoded token](images/sonarqube-security-issues-xxe-and-hardcoded-token.png)
 
-The [Semgrep artifact](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/17793964395/artifacts/browse) contains **5 findings**:
+The [Semgrep artifact](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18369449537/artifacts/browse) contains **5 findings**:
 
 | Location | Findings | Rule / interpretation |
 | --- | --- | --- |
@@ -184,7 +194,7 @@ The [Semgrep artifact](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/
 | `client/src/pages/chat/ChatWidget.tsx:7` | 1 | `dangerouslySetInnerHTML`; inspect data flow and sanitisation before claiming a confirmed XSS exploit |
 | `src/email/email.service.ts:130,168` | 2 | React insecure-request rule matched backend code; contextual review is needed |
 
-The [Gitleaks artifact](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/17793964396/artifacts/browse) contains **13 findings**: 7 generic API keys, 3 private keys, 1 Slack legacy token, 1 Facebook page access token and 1 GCP API key. These are scanner classifications, not proof that credentials are live. Secret values are omitted from this report.
+The [Gitleaks artifact](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18369449538/artifacts/browse) contains **13 findings**: 7 generic API keys, 3 private keys, 1 Slack legacy token, 1 Facebook page access token and 1 GCP API key. These are scanner classifications, not proof that credentials are live. Secret values are omitted from this report.
 
 ![Semgrep scan summary showing five findings](images/semgrep-scan-summary-five-findings.png)
 
@@ -237,7 +247,7 @@ The report uses both `moderate` and `MEDIUM`; they are preserved separately here
 
 The pre-update `test` lockfiles resolved `axios` to **1.20.0** in backend and frontend, and backend `nodemailer` to **6.10.1**. Axios is absent from this report's dependency records, which is not proof of universal vulnerability absence. Nodemailer remains flagged with 22 entries.
 
-The [Renovate CI dry-run job](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/17793964398) succeeded. On 25 November 2026, a real Kubernetes run initially failed to push with GitLab HTTP 403. After replacing its credential with a personal access token authorised for this project, the manually triggered job `renovate-g6-retry` created the update branch and merge request, created an issue and finished repository processing, as recorded in the supplied logs.
+The [Renovate CI dry-run job](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/17793964398) succeeded. A separate real Kubernetes run on 25 November 2026 created the update branch and merge request using a personal access token stored in the Kubernetes Secret.
 
 GitLab confirms [merge request !14 — update Axios to v1.21.1](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/merge_requests/14), from `renovate/axios-1.x-lockfile` into `test`. The logs show Axios **1.20.0 → 1.21.1** lockfile updates for both `package-lock.json` and `client/package-lock.json`. The merge request was **merged into `test` on 25 November 2026 at 16:58 UTC**. The resulting pipeline #31 passed overall, including tests, image build and development deployment.
 
@@ -309,13 +319,9 @@ Cookies readable by JavaScript increase the impact of XSS. Missing SameSite attr
 
 The internal Service target bypasses Traefik, so the scan does not assess external Ingress or TLS configuration. Crawling a React application does not establish full authenticated API or client-side route coverage.
 
-### Manual active scan: interruption and completed retry
+### Active scan results
 
-The full scan was manually started with `zap-full-scan.py -t "$TARGET" -r zap-full.html -J zap-full.json -I`. The supplied log reports **Node is not ready**, a Kubernetes API-to-kubelet connection failure on port 10250 with HTTP 502, and runner pod eviction by `DeletionByTaintManager` due to a `NoExecute` taint. The job ended as a **system failure**.
-
-The node disruption also prevented the after-script from completing report collection. Cluster events subsequently recorded a system OOM on `k3agent`, with a Java process killed. Those events do not identify that process conclusively as ZAP or prove the cause of the earlier node outage.
-
-A later [full-scan job #18371733945](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18371733945) **passed** and uploaded both `zap-full.html` and `zap-full.json`. The screenshot confirms completed execution and artifact collection. The HTML report was generated on **25 November 2026 at 18:20:14**, using **ZAP 2.17.0**, against the internal development Service.
+An initial run was interrupted by a Kubernetes node disruption. The completed [full-scan job #18371733945](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18371733945) passed and uploaded HTML and JSON reports. The HTML report, generated on **25 November 2026 at 18:20:14** with **ZAP 2.17.0**, targets the internal development Service and records 35 endpoints.
 
 ![ZAP full scan completed and reports uploaded](images/zap-full-scan-completed-and-reports-uploaded.png)
 
@@ -329,7 +335,9 @@ A later [full-scan job #18371733945](https://gitlab.com/fpl-m-devsecops/workshop
 
 ![ZAP full-scan HTML report alert summary](images/zap-full-scan-html-alert-summary.png)
 
-The log screenshot includes exposed version-control files (`/.git/config` and `/.svn/wc.db`), missing Permissions-Policy, missing Subresource Integrity and missing/invalid Cross-Origin-Resource-Policy. The report also records 1% network failures, seven logged errors and ten logged warnings, which warrant review rather than interpreting a passed job as complete coverage. The supplied screenshots do not establish an XSS or injection exploit. Proposed remediation includes preventing access to version-control metadata and applying the browser protections discussed above. No memory-limit change is claimed as the cause of the successful retry without its applied configuration.
+The five Medium alert types are missing CSP, hidden files, missing anti-clickjacking protection, missing Subresource Integrity and a vulnerable JavaScript library. The report identifies `/.git/config` and `/.svn/wc.db` as accessible with HTTP 200. It also identifies **jQuery 3.4.1**, associated with **CVE-2020-11022** and **CVE-2020-11023**. Cookie findings concern `connect.sid` without HttpOnly or SameSite.
+
+The report records 1% network failures, seven logged errors and ten warnings. It contains no confirmed XSS or SQL injection exploit; the absence of High findings does not establish full authenticated or API coverage. Remediation priorities are blocking version-control metadata, updating the affected library and applying the cookie/header protections above.
 
 ## 7. Workshop 5 — Container security with Trivy
 
@@ -349,7 +357,7 @@ Trivy authenticates to the GitLab registry using CI credentials and caches its d
 
 ### Verified configuration and secret findings
 
-The [configuration artifact](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/17793964401/artifacts/browse) contains **12 HIGH** and **0 CRITICAL** configuration findings at the selected filter:
+The [configuration artifact](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18369449543/artifacts/browse) contains **12 HIGH** and **0 CRITICAL** configuration findings at the selected filter:
 
 | Manifest | HIGH findings | Rules |
 | --- | ---: | --- |
@@ -381,52 +389,81 @@ Proposed remediation includes assessing a supported base-image update, reviewing
 
 ## 8. Workshop 6 — Monitoring, logging and incident response
 
-The assignment covers Docker-based Wazuh deployment or an alternative SIEM, agent enrolment, security-event monitoring, intrusion detection such as SSH brute force or privilege escalation, and system CVE analysis.
+### Deployment and collection
 
-**Wazuh has not been implemented.** No alternative SIEM deployment, agent inventory, detection test or vulnerability dashboard is claimed. This workshop remains outstanding.
+Wazuh **4.14.10** was deployed on `rain` using the official single-node Docker Compose stack: manager, indexer and dashboard. For this resource-constrained lab, container memory limits were set to **2 GiB**, **1.5 GiB** and **768 MiB**, respectively; the indexer Java heap was limited to 512 MiB. The dashboard is bound to `127.0.0.1:8444` and accessed through an SSH tunnel. The indexer and manager API are not published externally; agent communication and enrolment use TCP 1514 and 1515.
 
-## 9. Execution evidence and remaining deliverables
+Three agents were enrolled and verified Active through the manager:
 
-### Pipeline screenshot
+| Agent | Platform | Manager connection |
+| --- | --- | --- |
+| `k3agent` | Debian 13, amd64 | `192.168.1.200:1514` |
+| `k3server` | Debian 13, amd64 | `192.168.1.200:1514` |
+| `k3s-agent-region2` | Oracle Linux 9.8, aarch64 | VPN `10.100.0.10:1514` |
 
-<!-- Intentionally empty until the README has been pushed to main. -->
+```mermaid
+flowchart LR
+    Browser[k6 browser: normal user journeys] --> Ingress[Traefik access logs]
+    ZAP[ZAP: web scanning] --> App[Development application]
+    Ingress --> Agent[Wazuh agent on Traefik node]
+    Atomic[Atomic Red Team: host tests] --> Audit[Linux audit and system logs]
+    Audit --> Agent
+    Nodes[Other cluster-node agents] --> Manager
+    Agent --> Manager[Wazuh manager on rain]
+    Manager --> Indexer[Wazuh indexer]
+    Indexer --> Dashboard[Wazuh dashboard and MITRE views]
+```
 
-### Image build and development deployment
+Traefik JSON access logs were enabled through a K3s `HelmChartConfig`. The agent on `k3agent`, which hosted Traefik during validation, collected `/var/log/containers/traefik-*_kube-system_traefik-*.log`. A decoder extracts JSON after the Kubernetes container-log prefix. Rule **110100**, level 3, records requests for `g6-dev.lab` as telemetry; it does not classify them as attacks. The path was verified end to end with a new HTTP 200 request appearing in the manager's alert file and dashboard.
 
-The successful image build for commit `123149ea` supports the compilation requirement. The screenshot shows the non-root production stage and image push to the GitLab registry.
+Host security events use Wazuh's existing SSH, authentication and audit rules. Linux Audit collection was enabled for `/var/log/audit/audit.log`, with an execution watch on `/usr/bin/uname` using the built-in `audit-wazuh-x` key. This separates general request visibility from host detections and ATT&CK mappings.
+
+### Normal traffic and host emulation
+
+The [k6 browser scenario](test/traffic/normal-browser.js) used Chrome to load the React application and assets, read an FAQ item, visit login and registration, and pause between actions. The recorded one-user run completed **3 journeys**, passed **6/6 checks**, and generated **258 browser requests**, with **8 failed requests (3.10%)** and **9.2 MB received**. Browser request duration averaged 530 ms, with a 95th percentile of 1.55 s. This is a functional normal-traffic baseline, not a demonstrated hundreds-user capacity result.
+
+Host tests included eight failed SSH logins with a nonexistent test username, visible in Wazuh, and Atomic Red Team execution through `Invoke-AtomicRedTeam`. The recorded **T1082 — List OS Information** test completed ten iterations with exit code 0 and completed its cleanup. The supplied post-test dashboards document the wider observed event activity; individual Atomic test success is not equivalent to detection of every technique.
+
+### Observed security events
+
+The Threat Hunting screenshot covers the selected **last two hours** and shows **911 alerts**, **203 at level 12 or above**, **80 authentication failures** and **165 authentication successes**. These are dashboard-window totals, including administrative activity and test traffic, not counts of unique successful attacks.
+
+![Wazuh Threat Hunting alert summary](images/wazuh-threat-hunting-alert-summary.png)
+
+The MITRE framework view contains these nonzero technique mappings:
+
+| ATT&CK technique | Mapped alerts |
+| --- | ---: |
+| T1499 — Endpoint Denial of Service | 203 |
+| T1078 — Valid Accounts | 170 |
+| T1548.003 — Sudo and Sudo Caching | 110 |
+| T1110.001 — Password Guessing | 83 |
+| T1021.004 — SSH | 83 |
+| T1021 — Remote Services | 16 |
+| T1562.001 — Disable or Modify Tools | 4 |
+| T1110 — Brute Force | 1 |
+| T1053.003 — Cron | 1 |
+
+![Wazuh MITRE ATT&CK technique counts](images/wazuh-mitre-technique-counts.png)
+
+![Wazuh tactics, timeline and agent distribution](images/wazuh-mitre-tactics-and-agent-dashboard.png)
+
+A single event can map to multiple tactics or techniques, so these counts must not be added as unique attacks. In particular, an Endpoint Denial of Service mapping is a rule classification rather than proof of a successful outage. The framework screenshot shows zero Discovery mappings; therefore the completed T1082 execution is not presented as a confirmed T1082 detection.
+
+### Interpretation
+
+The exercise demonstrates central collection across local and cloud nodes, host authentication detection, application-request visibility and ATT&CK-based triage. ZAP identifies web findings, while Wazuh provides host and log context. The manager's vulnerability-scanner module was observed starting; no Wazuh system-CVE count is asserted from the supplied screenshots. Application and image CVE results are reported separately under Dependency-Check and Trivy.
+
+## 9. Build, deployment and assessment
+
+The image build for commit `123149ea` completed and pushed the commit-tagged image to the GitLab registry, supporting the assignment's compilation requirement.
 
 ![Buildah image build and registry push](images/buildah-image-build-and-registry-push.png)
 
-The development deployment screenshot confirms successful rollouts of both `app` and `keycloak` in `g6-dev`.
+The development job completed application and Keycloak rollouts in `g6-dev`.
 
 ![Kubernetes development application and Keycloak rollouts](images/kubernetes-dev-app-and-keycloak-rollout.png)
 
-### Production deployment screenshot
+The implementation combines GitLab CI/CD, complementary source scanners, dependency-update automation, passive and active web scans, image scanning and runtime monitoring. Broken Crystals remains intentionally vulnerable: scanner findings and advisory gate outcomes are part of the lab evidence. The report distinguishes executed controls and observed alerts from remediation proposals, unmeasured coverage and proven exploitation.
 
-<!-- Evidence will be added after the production deployment. -->
-
-### Verified execution summary
-
-| Evidence | Outcome | Link |
-| --- | --- | --- |
-| Unit tests | Success | [Job](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18369449535) |
-| Image build and registry push | Success | [Job](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18369449541) |
-| Development deployment | Success | [Job](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18369449545) |
-| SonarQube | Scanner success; screenshot shows passed quality gate and 9 security issues | [Job](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18369573671) |
-| Semgrep | 5 findings | [Artifacts](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18369449537/artifacts/browse) |
-| Gitleaks | 13 findings | [Artifacts](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18369449538/artifacts/browse) |
-| Dependency-Check | 73 vulnerable dependency records; 258 entries | [Artifacts](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18369449539/artifacts/browse) |
-| Renovate | Axios update merged into test; follow-up pipeline passed | [MR !14](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/merge_requests/14) |
-| Trivy image report | Success; 164 HIGH and 12 CRITICAL entries | [Artifacts](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18369449542/artifacts/browse) |
-| Trivy gate | Exit code 10 after 10 fixable CRITICAL entries; advisory | [Job](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18369449544) |
-| ZAP baseline | Success; 16 alert types | [Artifacts](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18369449546/artifacts/browse) |
-| ZAP active scan | Retry passed; 0 High, 5 Medium, 7 Low, 7 Informational alerts | [Job and reports](https://gitlab.com/fpl-m-devsecops/workshops-devsecops/-/jobs/18371733945) |
-
-### Evidence to add later
-
-- Pipeline screenshot after the README is published to `main`.
-- Production deployment screenshot after deployment.
-- Optional additional Trivy image-report screenshot; the JSON results and gate outcome are already verified. ZAP full-scan and Trivy configuration screenshots are embedded above.
-- Wazuh or alternative SIEM evidence when Workshop 6 is implemented.
-
-Artifacts have a configured one-week retention, so their links are not permanent archives. The pre-update Dependency-Check artifact now returns HTTP 404; its baseline counts were recorded during the earlier review. Screenshots are embedded only where the corresponding file exists.
+CI artifacts use one-week retention. Screenshots and the results recorded here preserve the submission evidence when artifact links expire.
