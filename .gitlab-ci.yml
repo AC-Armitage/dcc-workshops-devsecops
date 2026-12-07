@@ -1,4 +1,4 @@
-stages: [test, sast, sca, build, image-scan, deploy-dev, dast, deploy-prod]
+stages: [test, sast, sca, build, image-scan, deploy-dev, zap, deploy-prod]
 
 default:
   tags: [g6]
