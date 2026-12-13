@@ -51,27 +51,38 @@ The infrastructure from the earlier project is retained, as confirmed by the pro
 | `k3agent`           | k3s worker, amd64                                                      | VM on `rain`; VPN `10.100.0.101` |
 | `k3s-agent-region2` | k3s worker, arm64                                                      | Oracle Cloud; `10.1.0.92`, VPN `10.100.0.103`       |
 
+![Infrastructure flowchart](./icons/infrastructure-flowchart.png)
+
+<details>
+<summary>Editable Mermaid source</summary>
+
 ```mermaid
 flowchart TB
-    Earth[earth: development laptop] --> GitLab[GitLab.com: repository and CI/CD]
-    Earth --> VPN[bastion: Oracle Cloud VPN]
-    VPN --> Server[k3server: amd64 control plane]
-    VPN --> Worker[k3agent: amd64 worker]
-    VPN --> Cloud[k3s-agent-region2: arm64 worker]
-    subgraph RainHost[rain: home server]
-        Runner[GitLab Runner]
-        Sonar[SonarQube and PostgreSQL 16]
-        Server
-        Worker
-    end
-    GitLab --> Runner
-    Runner --> Sonar
-    Server --- Worker
-    Server --- Cloud
-    GitLab --> Registry[GitLab Container Registry]
-    Registry --> Server
-    Registry --> Worker
+  Laptop["Development laptop"]
+  GitLab@{ img: "./icons/gitlab.svg", label: "GitLab repository and CI/CD", pos: "b", w: 48, h: 48, constraint: "on" }
+  Registry["GitLab Container Registry"]
+  subgraph Home["Home server · rain"]
+    Runner["GitLab Runner"]
+    Sonar@{ img: "./icons/sonarqube.svg", label: "SonarQube", pos: "b", w: 48, h: 48, constraint: "on" }
+    Control@{ img: "./icons/k3s.svg", label: "k3server · amd64 control plane", pos: "b", w: 48, h: 48, constraint: "on" }
+    Local["k3agent · amd64 worker"]
+  end
+  subgraph OCI["Oracle Cloud Infrastructure"]
+    VPN@{ img: "./icons/oracle.svg", label: "VPN bastion", pos: "b", w: 48, h: 48, constraint: "on" }
+    Cloud@{ img: "./icons/linux.svg", label: "Oracle Linux · arm64 worker", pos: "b", w: 48, h: 48, constraint: "on" }
+  end
+  Laptop -->|Git workflow| GitLab
+  GitLab -->|CI jobs| Runner
+  Runner -->|code analysis| Sonar
+  Runner -->|publish image| Registry
+  Laptop -->|private access| VPN
+  VPN --- Control
+  Control --- Local
+  Control --- Cloud
+  Registry -->|application image for amd64 nodes| Home
 ```
+
+</details>
 
 The pipeline's default runner tag is `g6`. Dependency-Check uses `g6-rain` and stores its vulnerability database in `/dc-data`. The retained infrastructure includes a runner inside the cluster for Kubernetes access. The YAML specifies tags rather than a complete runner inventory.
 
@@ -86,25 +97,30 @@ Browser access uses VPN connectivity and local hostname resolution to the contro
 
 Each environment contains the application Deployment, an application PostgreSQL StatefulSet, a Keycloak Deployment and a separate PostgreSQL StatefulSet for Keycloak. Database images are `postgres:17-alpine`; Keycloak uses `quay.io/keycloak/keycloak:26.1.2` with `start-dev --import-realm`. Kustomize pins these workloads to amd64 nodes, excluding the arm64 cloud worker.
 
+![Application flowchart](./icons/application-flowchart.png)
+
+<details>
+<summary>Editable Mermaid source</summary>
+
 ```mermaid
 flowchart LR
-    Browser[Browser over VPN] --> Traefik[Traefik: hostname routing]
-    subgraph Environment[g6-dev or g6-prod]
-        App[NestJS and built React client: port 3000]
-        DB[(Application PostgreSQL: port 5432)]
-        KC[Keycloak: port 8080]
-        KCDB[(Keycloak PostgreSQL: port 5432)]
-        Config[ConfigMaps and Kubernetes Secrets]
-        App --> DB
-        App --> KC
-        KC --> KCDB
-        Config --> App
-        Config --> KC
-    end
-    Traefik --> App
-    Traefik --> KC
-    ZAP[ZAP CI job] -->|Internal development Service| App
+  Browser["Browser over VPN"]
+  Ingress@{ img: "./icons/traefikproxy.svg", label: "Traefik hostname routing", pos: "b", w: 48, h: 48, constraint: "on" }
+  Browser --> Ingress
+  subgraph Env["Environment · g6-dev or g6-prod"]
+    App@{ img: "./icons/react.svg", label: "React and Vite client with NestJS and Fastify API", pos: "b", w: 48, h: 48, constraint: "on" }
+    DB@{ img: "./icons/postgresql.svg", label: "Application PostgreSQL", pos: "b", w: 48, h: 48, constraint: "on" }
+    Identity@{ img: "./icons/keycloak.svg", label: "Keycloak identity service", pos: "b", w: 48, h: 48, constraint: "on" }
+    IdentityDB@{ img: "./icons/postgresql.svg", label: "Keycloak PostgreSQL", pos: "b", w: 48, h: 48, constraint: "on" }
+    App -->|application data| DB
+    App -->|authentication| Identity
+    Identity -->|identity data| IdentityDB
+  end
+  Ingress -->|application hostname| App
+  Ingress -->|identity hostname| Identity
 ```
+
+</details>
 
 Kustomize generates configuration and secrets. Deployment jobs populate environment-specific secrets from CI variables, substitute Keycloak client secrets into the realm import, pin the application image to the commit tag, apply the overlay and wait for application and Keycloak rollouts. Development checks required variables before deployment. Databases use persistent volumes, and application startup waits for database and Keycloak connectivity.
 
@@ -114,17 +130,29 @@ The Kubernetes manifests do not deploy the Compose stack's Watchtower, gRPC-web 
 
 [`.gitlab-ci.yml`](.gitlab-ci.yml) includes `ci/*.yml`. The current remote `test` pipeline has the following stage order. Security jobs frequently allow failure, so arrows represent execution order rather than enforced security approval.
 
+![Pipeline flowchart](./icons/pipeline-flowchart.png)
+
+<details>
+<summary>Editable Mermaid source</summary>
+
 ```mermaid
-flowchart LR
-    Tests[Unit tests] --> SAST[SonarQube / Semgrep / Gitleaks]
-    SAST --> SCA[Dependency-Check / Renovate dry run]
-    SCA --> Build[Buildah: build and push commit image]
-    Build --> Image[Trivy: image / configuration / gate]
-    Image --> Dev[Deploy development on test]
-    Dev --> ZAP[ZAP baseline / manual full scan]
-    ZAP -.-> Review[Merge request: test to main]
-    Review -.-> Prod[Manual production deployment]
+flowchart TB
+  Tests@{ img: "./icons/jest.svg", label: "Jest unit tests", pos: "b", w: 48, h: 48, constraint: "on" }
+  Static@{ img: "./icons/sonarqube.svg", label: "SonarQube, Semgrep and Gitleaks", pos: "b", w: 48, h: 48, constraint: "on" }
+  Dependencies["OWASP Dependency-Check and Renovate dry run"]
+  Build@{ img: "./icons/buildah.svg", label: "Buildah builds and pushes the commit image", pos: "b", w: 48, h: 48, constraint: "on" }
+  Tests --> Static --> Dependencies --> Build
+  Build --> Branch{"Pipeline branch"}
+  Scan@{ img: "./icons/trivy.svg", label: "Trivy scans and advisory gate", pos: "b", w: 48, h: 48, constraint: "on" }
+  Dev@{ img: "./icons/kubernetes.svg", label: "Automatic deploy to g6-dev", pos: "b", w: 48, h: 48, constraint: "on" }
+  Branch -->|test| Scan --> Dev
+  Dev --> Baseline["ZAP baseline"]
+  Dev -->|manual| Full["ZAP full scan"]
+  Branch -->|main| Prod["Manual deploy to g6-prod"]
+  Review["Reviewed merge request from test"] -.->|starts a separate main pipeline| Tests
 ```
+
+</details>
 
 Production deployment runs in a separate default-branch pipeline. The dashed path represents promotion through review, not an automatic production deployment from the development pipeline.
 
@@ -401,18 +429,28 @@ Three agents were enrolled and verified Active through the manager:
 | `k3server` | Debian 13, amd64 | `192.168.1.200:1514` |
 | `k3s-agent-region2` | Oracle Linux 9.8, aarch64 | VPN `10.100.0.10:1514` |
 
+![Monitoring flowchart](./icons/monitoring-flowchart.png)
+
+<details>
+<summary>Editable Mermaid source</summary>
+
 ```mermaid
 flowchart LR
-    Browser[k6 browser: normal user journeys] --> Ingress[Traefik access logs]
-    ZAP[ZAP: web scanning] --> App[Development application]
-    Ingress --> Agent[Wazuh agent on Traefik node]
-    Atomic[Atomic Red Team: host tests] --> Audit[Linux audit and system logs]
-    Audit --> Agent
-    Nodes[Other cluster-node agents] --> Manager
-    Agent --> Manager[Wazuh manager on rain]
-    Manager --> Indexer[Wazuh indexer]
-    Indexer --> Dashboard[Wazuh dashboard and MITRE views]
+  Access@{ img: "./icons/traefikproxy.svg", label: "Traefik access logs on k3agent", pos: "b", w: 48, h: 48, constraint: "on" }
+  Host@{ img: "./icons/linux.svg", label: "Linux authentication and audit logs", pos: "b", w: 48, h: 48, constraint: "on" }
+  Agents["Wazuh agents on all three k3s nodes"]
+  Access -->|local node agent| Agents
+  Host --> Agents
+  subgraph Rain["rain · Wazuh Docker Compose stack"]
+    Manager["Wazuh manager"]
+    Indexer["Wazuh indexer"]
+    Dashboard["Dashboard and MITRE views"]
+    Manager -->|decoded events and alerts| Indexer --> Dashboard
+  end
+  Agents -->|collected events| Manager
 ```
+
+</details>
 
 Traefik JSON access logs were enabled through a K3s `HelmChartConfig`. The agent on `k3agent`, which hosted Traefik during validation, collected `/var/log/containers/traefik-*_kube-system_traefik-*.log`. A decoder extracts JSON after the Kubernetes container-log prefix. Rule **110100**, level 3, records requests for `g6-dev.lab` as telemetry; it does not classify them as attacks. The path was verified end to end with a new HTTP 200 request appearing in the manager's alert file and dashboard.
 
