@@ -11,8 +11,10 @@ sonarqube:
     key: sonar-cache
     paths:
       - .sonar/cache
+  dependencies:
+    - unit_tests
   script:
-    - sonar-scanner -Dsonar.projectKey=G6-DevSecOps -Dsonar.sources=. -Dsonar.exclusions=**/node_modules/**,**/dist/**,**/*.min.js -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.token=$SONAR_TOKEN
+    - sonar-scanner -Dsonar.projectKey=G6-DevSecOps -Dsonar.sources=. -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info -Dsonar.exclusions=**/node_modules/**,**/dist/**,**/*.min.js -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.token=$SONAR_TOKEN
   allow_failure: true
 
 semgrep:

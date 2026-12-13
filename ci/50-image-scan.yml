@@ -1,0 +1,48 @@
+# Owner: Ahmed (Workshop 5, Trivy)
+.trivy_base:
+  stage: image-scan
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  variables:
+    TRIVY_CACHE_DIR: .trivycache
+    TRIVY_USERNAME: $CI_REGISTRY_USER
+    TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
+  cache:
+    key: trivy-db
+    paths:
+      - .trivycache/
+  rules:
+    - if: $CI_COMMIT_BRANCH == "test"
+
+trivy_image_report:
+  extends: .trivy_base
+  script:
+    - trivy image --scanners vuln,secret --severity HIGH,CRITICAL --format table -o trivy-image.txt "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - trivy image --scanners vuln,secret --severity HIGH,CRITICAL --format json -o trivy-image.json "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+  artifacts:
+    when: always
+    paths:
+      - trivy-image.txt
+      - trivy-image.json
+    expire_in: 1 week
+  allow_failure: true
+
+trivy_config:
+  extends: .trivy_base
+  script:
+    - trivy config --severity HIGH,CRITICAL --format table -o trivy-config.txt .
+    - trivy fs --scanners secret --format table -o trivy-secrets.txt .
+  artifacts:
+    when: always
+    paths:
+      - trivy-config.txt
+      - trivy-secrets.txt
+    expire_in: 1 week
+  allow_failure: true
+
+trivy_gate:
+  extends: .trivy_base
+  script:
+    - trivy image --severity CRITICAL --ignore-unfixed --exit-code 10 "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+  allow_failure: true
